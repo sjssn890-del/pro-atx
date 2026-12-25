@@ -1,0 +1,394 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'sjssn890@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserAccount(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.role in ['owner', 'admin'] &&
+             data.subscriptionPlan in ['none', 'monthly_20', 'quarterly_50'] &&
+             data.subscriptionExpiresAtMs is int && data.subscriptionExpiresAtMs >= 0 &&
+             (!('activeCodeId' in data) || data.activeCodeId == null || (data.activeCodeId is string && isValidId(data.activeCodeId))) &&
+             (!('themeMode' in data) || data.themeMode in ['dark', 'light']) &&
+             (!('notifyHandoffs' in data) || data.notifyHandoffs is bool) &&
+             (!('notifyDrafts' in data) || data.notifyDrafts is bool) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStoreProfile(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.storeName is string && data.storeName.size() <= 120 &&
+             (!('botName' in data) || (data.botName is string && data.botName.size() <= 80)) &&
+             data.servicesAndPrices is string && data.servicesAndPrices.size() <= 4000 &&
+             data.paymentMethods is string && data.paymentMethods.size() <= 1500 &&
+             data.workingHours is string && data.workingHours.size() <= 800 &&
+             data.deliveryMethod is string && data.deliveryMethod.size() <= 1500 &&
+             data.botRulesAndNotes is string && data.botRulesAndNotes.size() <= 3000 &&
+             data.dialect in ['levantine', 'gulf', 'egyptian', 'iraqi', 'general_arabic'] &&
+             (!('replyMode' in data) || data.replyMode in ['auto', 'draft', 'paused']) &&
+             (!('showPrices' in data) || data.showPrices is bool) &&
+             (!('understandVoice' in data) || data.understandVoice is bool) &&
+             (!('understandImages' in data) || data.understandImages is bool) &&
+             (!('telegramLinkType' in data) || data.telegramLinkType in ['botfather', 'business']) &&
+             data.telegramBotUsername is string && data.telegramBotUsername.size() <= 100 &&
+             data.telegramWebhookUrl is string && data.telegramWebhookUrl.size() <= 500 &&
+             data.telegramConnected is bool &&
+             data.telegramBotActive is bool &&
+             data.telegramLastUpdateId is int && data.telegramLastUpdateId >= 0 &&
+             data.totalRepliesCount is int && data.totalRepliesCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTelegramSecret(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.botToken is string && data.botToken.size() <= 220 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTestChatMessage(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.sender in ['customer', 'bot'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 4000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidKnowledgeItem(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 8000 &&
+             data.sourceType in ['text', 'file', 'chat_export'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidConversation(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.channel in ['telegram', 'whatsapp', 'simulator'] &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+             data.customerHandle is string && data.customerHandle.size() <= 120 &&
+             data.telegramChatId is int &&
+             data.status in ['open', 'handoff', 'muted'] &&
+             data.handoffReason is string && data.handoffReason.size() <= 300 &&
+             data.botPausedForChat is bool &&
+             data.lastMessage is string && data.lastMessage.size() <= 1000 &&
+             data.lastMessageAtMs is int && data.lastMessageAtMs >= 0 &&
+             data.unreadCount is int && data.unreadCount >= 0 &&
+             data.pendingDraftText is string && data.pendingDraftText.size() <= 4000 &&
+             data.pendingDraftAtMs is int && data.pendingDraftAtMs >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConversationMessage(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.sender in ['customer', 'bot', 'owner'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 4000 &&
+             data.createdAtMs is int && data.createdAtMs >= 0 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidActivationCode(data) {
+      return data.code is string && isValidId(data.code) && data.code.size() >= 4 && data.code.size() <= 64 &&
+             data.planId in ['monthly_20', 'quarterly_50'] &&
+             ((data.planId == 'monthly_20' && data.durationDays == 30 && data.priceUsd == 20) ||
+              (data.planId == 'quarterly_50' && data.durationDays == 90 && data.priceUsd == 50)) &&
+             data.status in ['unused', 'used'] &&
+             data.createdByUid is string && isValidId(data.createdByUid) &&
+             (!('redeemedByUid' in data) || data.redeemedByUid == null || (data.redeemedByUid is string && isValidId(data.redeemedByUid))) &&
+             (!('redeemedByEmail' in data) || data.redeemedByEmail == null || (data.redeemedByEmail is string && data.redeemedByEmail.size() <= 160)) &&
+             (!('redeemedAt' in data) || data.redeemedAt == null || isValidTimestamp(data.redeemedAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCodeRedemptionForUser(userId, existingUser, nextUser) {
+      let codeId = nextUser.activeCodeId;
+      let codePath = /databases/$(database)/documents/activationCodes/$(codeId);
+      let beforeCode = get(codePath).data;
+      let afterCode = getAfter(codePath).data;
+      let baseMs = existingUser.subscriptionExpiresAtMs > request.time.toMillis()
+        ? existingUser.subscriptionExpiresAtMs
+        : request.time.toMillis();
+      let durationMs = beforeCode.durationDays * 86400000;
+      return codeId is string &&
+             isValidId(codeId) &&
+             beforeCode.status == 'unused' &&
+             afterCode.status == 'used' &&
+             afterCode.redeemedByUid == userId &&
+             nextUser.subscriptionPlan == beforeCode.planId &&
+             nextUser.subscriptionExpiresAtMs >= baseMs + durationMs - 300000 &&
+             nextUser.subscriptionExpiresAtMs <= baseMs + durationMs + 300000;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'role', 'subscriptionPlan', 'subscriptionExpiresAtMs', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'role', 'subscriptionPlan', 'subscriptionExpiresAtMs', 'activeCodeId', 'themeMode', 'notifyHandoffs', 'notifyDrafts', 'createdAt', 'updatedAt']) &&
+                       (incoming().role == 'owner' || (incoming().role == 'admin' && isAdmin())) &&
+                       incoming().subscriptionPlan == 'none' &&
+                       incoming().subscriptionExpiresAtMs == 0;
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'subscriptionPlan', 'subscriptionExpiresAtMs', 'activeCodeId', 'themeMode', 'notifyHandoffs', 'notifyDrafts', 'updatedAt'])) ||
+                         (request.auth.uid == userId &&
+                          incoming().role == existing().role &&
+                          incoming().email == existing().email &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'themeMode', 'notifyHandoffs', 'notifyDrafts', 'updatedAt'])) ||
+                         (request.auth.uid == userId &&
+                          incoming().role == existing().role &&
+                          incoming().email == existing().email &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['subscriptionPlan', 'subscriptionExpiresAtMs', 'activeCodeId', 'updatedAt']) &&
+                          isValidCodeRedemptionForUser(userId, existing(), incoming()))
+                       );
+
+      allow delete: if false;
+
+      match /testChats/{messageId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(messageId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(messageId) &&
+                         request.auth.uid == userId &&
+                         isValidTestChatMessage(incoming()) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'sender', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'sender', 'text', 'createdAt']);
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(messageId) && request.auth.uid == userId;
+      }
+
+      match /knowledge/{itemId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(itemId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(itemId) &&
+                         request.auth.uid == userId &&
+                         isValidKnowledgeItem(incoming()) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'content', 'sourceType', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'content', 'sourceType', 'createdAt']);
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(itemId) &&
+                         request.auth.uid == userId &&
+                         isValidKnowledgeItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'sourceType']);
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(itemId) && request.auth.uid == userId;
+      }
+
+      match /conversations/{convId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(convId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(convId) &&
+                         request.auth.uid == userId &&
+                         isValidConversation(incoming()) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'channel', 'customerName', 'customerHandle', 'telegramChatId',
+                           'status', 'handoffReason', 'botPausedForChat', 'lastMessage',
+                           'lastMessageAtMs', 'unreadCount', 'pendingDraftText', 'pendingDraftAtMs',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'channel', 'customerName', 'customerHandle', 'telegramChatId',
+                           'status', 'handoffReason', 'botPausedForChat', 'lastMessage',
+                           'lastMessageAtMs', 'unreadCount', 'pendingDraftText', 'pendingDraftAtMs',
+                           'createdAt', 'updatedAt'
+                         ]);
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(convId) &&
+                         request.auth.uid == userId &&
+                         isValidConversation(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'customerName', 'customerHandle', 'status', 'handoffReason',
+                           'botPausedForChat', 'lastMessage', 'lastMessageAtMs', 'unreadCount',
+                           'pendingDraftText', 'pendingDraftAtMs', 'updatedAt'
+                         ]);
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(convId) && request.auth.uid == userId;
+
+        match /messages/{messageId} {
+          allow get: if isSignedIn() && isValidId(userId) && isValidId(convId) && isValidId(messageId) && request.auth.uid == userId;
+          allow list: if isSignedIn() && request.auth.uid == userId;
+          allow create: if isSignedIn() &&
+                           isValidId(userId) &&
+                           isValidId(convId) &&
+                           isValidId(messageId) &&
+                           request.auth.uid == userId &&
+                           isValidConversationMessage(incoming()) &&
+                           incoming().userId == request.auth.uid &&
+                           incoming().keys().hasAll(['userId', 'sender', 'text', 'createdAtMs', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'sender', 'text', 'createdAtMs', 'createdAt']);
+          allow update: if false;
+          allow delete: if isSignedIn() && isValidId(userId) && isValidId(convId) && isValidId(messageId) && request.auth.uid == userId;
+        }
+      }
+    }
+
+    match /stores/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidStoreProfile(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'storeName', 'servicesAndPrices', 'paymentMethods',
+                         'workingHours', 'deliveryMethod', 'botRulesAndNotes', 'dialect',
+                         'telegramBotUsername', 'telegramWebhookUrl', 'telegramConnected',
+                         'telegramBotActive', 'telegramLastUpdateId', 'totalRepliesCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'storeName', 'botName', 'servicesAndPrices', 'paymentMethods',
+                         'workingHours', 'deliveryMethod', 'botRulesAndNotes', 'dialect',
+                         'replyMode', 'showPrices', 'understandVoice', 'understandImages',
+                         'telegramLinkType', 'telegramBotUsername', 'telegramWebhookUrl',
+                         'telegramConnected', 'telegramBotActive', 'telegramLastUpdateId',
+                         'totalRepliesCount', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidStoreProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (request.auth.uid == userId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'storeName', 'botName', 'servicesAndPrices', 'paymentMethods',
+                            'workingHours', 'deliveryMethod', 'botRulesAndNotes', 'dialect',
+                            'replyMode', 'showPrices', 'understandVoice', 'understandImages',
+                            'telegramLinkType', 'telegramBotUsername', 'telegramWebhookUrl',
+                            'telegramConnected', 'telegramBotActive', 'telegramLastUpdateId',
+                            'totalRepliesCount', 'updatedAt'
+                          ])) ||
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'telegramBotActive', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /secrets/{secretId} {
+        allow get: if isSignedIn() && isValidId(userId) && secretId == 'telegram' && request.auth.uid == userId;
+        allow list: if false;
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         secretId == 'telegram' &&
+                         request.auth.uid == userId &&
+                         isValidTelegramSecret(incoming()) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'botToken', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'botToken', 'updatedAt']);
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         secretId == 'telegram' &&
+                         request.auth.uid == userId &&
+                         isValidTelegramSecret(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['botToken', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(userId) && secretId == 'telegram' && request.auth.uid == userId;
+      }
+    }
+
+    match /activationCodes/{codeId} {
+      allow get: if isSignedIn() && isValidId(codeId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+                       isValidId(codeId) &&
+                       isValidActivationCode(incoming()) &&
+                       incoming().code == codeId &&
+                       incoming().status == 'unused' &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['code', 'planId', 'durationDays', 'priceUsd', 'status', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['code', 'planId', 'durationDays', 'priceUsd', 'status', 'createdByUid', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(codeId) &&
+                       isValidActivationCode(incoming()) &&
+                       incoming().code == existing().code &&
+                       incoming().planId == existing().planId &&
+                       incoming().durationDays == existing().durationDays &&
+                       incoming().priceUsd == existing().priceUsd &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (existing().status == 'unused' &&
+                          incoming().status == 'used' &&
+                          incoming().redeemedByUid == request.auth.uid &&
+                          isValidTimestamp(incoming().redeemedAt) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'status', 'redeemedByUid', 'redeemedByEmail', 'redeemedAt', 'updatedAt'
+                          ]) &&
+                          getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeCodeId == codeId)
+                       );
+
+      allow delete: if isAdmin() && isValidId(codeId);
+    }
+  }
+}

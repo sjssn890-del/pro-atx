@@ -1,0 +1,6 @@
+{
+  "name": "FOXGEN Reply",
+  "description": "منصة بوت رد تلقائي بالذكاء الاصطناعي لأصحاب المتاجر باللغة العربية، مع تجربة شات فورية وربط تلجرام وإدارة الاشتراكات والأكواد.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,166 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "User Account",
+      "description": "Authenticated FOXGEN Reply account holding role, preferences, and subscription state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["owner", "admin"] },
+        "subscriptionPlan": { "type": "string", "enum": ["none", "monthly_20", "quarterly_50"] },
+        "subscriptionExpiresAtMs": { "type": "integer" },
+        "activeCodeId": { "type": "string" },
+        "themeMode": { "type": "string", "enum": ["dark", "light"] },
+        "notifyHandoffs": { "type": "boolean" },
+        "notifyDrafts": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "displayName", "role", "subscriptionPlan", "subscriptionExpiresAtMs", "createdAt", "updatedAt"]
+    },
+    "StoreProfile": {
+      "title": "Store Profile",
+      "description": "Bot personality, modes, toggles, store info, and Telegram connection status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "storeName": { "type": "string" },
+        "botName": { "type": "string" },
+        "servicesAndPrices": { "type": "string" },
+        "paymentMethods": { "type": "string" },
+        "workingHours": { "type": "string" },
+        "deliveryMethod": { "type": "string" },
+        "botRulesAndNotes": { "type": "string" },
+        "dialect": { "type": "string", "enum": ["levantine", "gulf", "egyptian", "iraqi", "general_arabic"] },
+        "replyMode": { "type": "string", "enum": ["auto", "draft", "paused"] },
+        "showPrices": { "type": "boolean" },
+        "understandVoice": { "type": "boolean" },
+        "understandImages": { "type": "boolean" },
+        "telegramLinkType": { "type": "string", "enum": ["botfather", "business"] },
+        "telegramBotUsername": { "type": "string" },
+        "telegramWebhookUrl": { "type": "string" },
+        "telegramConnected": { "type": "boolean" },
+        "telegramBotActive": { "type": "boolean" },
+        "telegramLastUpdateId": { "type": "integer" },
+        "totalRepliesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "storeName", "servicesAndPrices", "paymentMethods", "workingHours", "deliveryMethod", "botRulesAndNotes", "dialect", "telegramBotUsername", "telegramWebhookUrl", "telegramConnected", "telegramBotActive", "telegramLastUpdateId", "totalRepliesCount", "createdAt", "updatedAt"]
+    },
+    "KnowledgeItem": {
+      "title": "Knowledge Item",
+      "description": "Trained FAQ, file excerpt, or past conversation sample used to ground the AI bot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["text", "file", "chat_export"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content", "sourceType", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Customer Conversation",
+      "description": "Unified customer thread across Telegram or simulator with handoff and draft state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "channel": { "type": "string", "enum": ["telegram", "whatsapp", "simulator"] },
+        "customerName": { "type": "string" },
+        "customerHandle": { "type": "string" },
+        "telegramChatId": { "type": "integer" },
+        "status": { "type": "string", "enum": ["open", "handoff", "muted"] },
+        "handoffReason": { "type": "string" },
+        "botPausedForChat": { "type": "boolean" },
+        "lastMessage": { "type": "string" },
+        "lastMessageAtMs": { "type": "integer" },
+        "unreadCount": { "type": "integer" },
+        "pendingDraftText": { "type": "string" },
+        "pendingDraftAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "channel", "customerName", "customerHandle", "telegramChatId", "status", "handoffReason", "botPausedForChat", "lastMessage", "lastMessageAtMs", "unreadCount", "pendingDraftText", "pendingDraftAtMs", "createdAt", "updatedAt"]
+    },
+    "ConversationMessage": {
+      "title": "Conversation Message",
+      "description": "Single message inside a customer conversation thread.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sender": { "type": "string", "enum": ["customer", "bot", "owner"] },
+        "text": { "type": "string" },
+        "createdAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sender", "text", "createdAtMs", "createdAt"]
+    },
+    "TelegramSecret": {
+      "title": "Telegram Secret",
+      "description": "Owner-only private storage for the store's Telegram BotFather token.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "botToken": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "botToken", "updatedAt"]
+    },
+    "TestChatMessage": {
+      "title": "Test Chat Message",
+      "description": "Single message inside the merchant's Test Your Bot simulator chat.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sender": { "type": "string", "enum": ["customer", "bot"] },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sender", "text", "createdAt"]
+    },
+    "ActivationCode": {
+      "title": "Activation Code",
+      "description": "Admin-generated single-use subscription activation code.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "planId": { "type": "string", "enum": ["monthly_20", "quarterly_50"] },
+        "durationDays": { "type": "integer" },
+        "priceUsd": { "type": "integer" },
+        "status": { "type": "string", "enum": ["unused", "used"] },
+        "redeemedByUid": { "type": "string" },
+        "redeemedByEmail": { "type": "string" },
+        "redeemedAt": { "type": "string", "format": "date-time" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "planId", "durationDays", "priceUsd", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "Admin Marker",
+      "description": "Document whose ID is an authorized admin UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "UserAccount" }, "description": "User accounts and settings." },
+    "/users/{userId}/testChats/{messageId}": { "schema": { "$ref": "TestChatMessage" }, "description": "Test simulator chat history." },
+    "/users/{userId}/knowledge/{itemId}": { "schema": { "$ref": "KnowledgeItem" }, "description": "Bot training knowledge items." },
+    "/users/{userId}/conversations/{convId}": { "schema": { "$ref": "Conversation" }, "description": "Unified customer conversations." },
+    "/users/{userId}/conversations/{convId}/messages/{messageId}": { "schema": { "$ref": "ConversationMessage" }, "description": "Messages inside a customer conversation." },
+    "/stores/{userId}": { "schema": { "$ref": "StoreProfile" }, "description": "Store profile and bot configuration." },
+    "/stores/{userId}/secrets/{secretId}": { "schema": { "$ref": "TelegramSecret" }, "description": "Owner-only Telegram token." },
+    "/activationCodes/{codeId}": { "schema": { "$ref": "ActivationCode" }, "description": "Admin-generated activation codes." },
+    "/admins/{adminUid}": { "schema": { "$ref": "AdminMarker" }, "description": "Explicit admin UID registry." }
+  }
+}
