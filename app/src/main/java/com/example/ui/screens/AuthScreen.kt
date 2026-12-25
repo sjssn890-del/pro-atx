@@ -33,12 +33,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storefront
@@ -428,7 +428,7 @@ fun AuthScreen(
 
                 GoldGradientButton(
                     text = if (selectedTab == 0) "دخول بحساب Google" else "إنشاء حساب والمتابعة بـ Google",
-                    icon = Icons.Rounded.Login,
+                    icon = Icons.AutoMirrored.Rounded.Login,
                     isLoading = isLoading,
                     testTag = "google_sign_in_button",
                     onClick = {

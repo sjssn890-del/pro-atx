@@ -25,18 +25,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Business
-import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -287,7 +287,7 @@ fun ChannelsScreen(
                 ChannelTileCard(
                     title = "ربط واتساب",
                     subtitle = "0 / ${plan.maxWhatsappAccounts} • قريباً QR",
-                    icon = Icons.Rounded.Chat,
+                    icon = Icons.AutoMirrored.Rounded.Chat,
                     accent = Color(0xFF25D366),
                     enabled = true,
                     active = false,
@@ -530,7 +530,7 @@ fun ChannelsScreen(
                             // Primary CTA: "اربط حسابي بتلجرام"
                             GoldGradientButton(
                                 text = if (isBusinessLinked) "إعادة فتح البوت @foxgen_pro_2027_bot" else "اربط حسابي بتلجرام",
-                                icon = Icons.Rounded.OpenInNew,
+                                icon = Icons.AutoMirrored.Rounded.OpenInNew,
                                 enabled = hasActiveSub,
                                 isLoading = isBusy,
                                 testTag = "link_telegram_business_button",

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
@@ -37,7 +38,6 @@ import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.ButtonDefaults
@@ -583,7 +583,7 @@ fun StoreInfoEditorScreen(
             GlassCard(accentGlow = true, contentPadding = PaddingValues(18.dp)) {
                 FoxgenTextField(storeName, { if (it.length <= 120) storeName = it }, "اسم المتجر *", "مثال: متجر فوكس للإلكترونيات", leadingIcon = Icons.Rounded.Storefront)
                 Spacer(modifier = Modifier.height(10.dp))
-                FoxgenTextField(services, { if (it.length <= 4000) services = it }, "الخدمات والأسعار *", "اكتب كل خدمة وسعرها بسطر...", leadingIcon = Icons.Rounded.ReceiptLong, singleLine = false, minLines = 4, maxLines = 8)
+                FoxgenTextField(services, { if (it.length <= 4000) services = it }, "الخدمات والأسعار *", "اكتب كل خدمة وسعرها بسطر...", leadingIcon = Icons.AutoMirrored.Rounded.ReceiptLong, singleLine = false, minLines = 4, maxLines = 8)
                 Spacer(modifier = Modifier.height(10.dp))
                 FoxgenTextField(payments, { if (it.length <= 1500) payments = it }, "طرق الدفع", "كاش عند الاستلام، تحويل، شام كاش...", leadingIcon = Icons.Rounded.Payments, singleLine = false, minLines = 2)
                 Spacer(modifier = Modifier.height(10.dp))

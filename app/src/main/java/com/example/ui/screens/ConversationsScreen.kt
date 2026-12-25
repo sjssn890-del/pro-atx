@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Forum
@@ -33,7 +34,6 @@ import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.SupportAgent
-import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -479,7 +479,7 @@ private fun ConversationThreadView(
                         }
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.VolumeOff,
+                            imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
                             contentDescription = "كتم المحادثة",
                             tint = if (conversation.parsedStatus == ConversationStatus.MUTED) FoxGold else MaterialTheme.colorScheme.onSurfaceVariant
                         )
