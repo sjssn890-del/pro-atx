@@ -40,11 +40,10 @@ jobs:
             echo "::warning::sdkmanager not found; continuing with pre-installed SDK."
           fi
 
-      - name: Setup Gradle
+      - name: Setup Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Ensure gradlew is executable
-        run: chmod +x gradlew
+        with:
+          gradle-version: "9.3.1"
 
       - name: Check signing mode
         id: signing
@@ -88,7 +87,7 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+          gradle :app:assembleRelease :app:bundleRelease --stacktrace
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/FOXGEN-Reply-release.apk
           cp app/build/outputs/bundle/release/app-release.aab dist/FOXGEN-Reply-release.aab
@@ -96,7 +95,7 @@ jobs:
       - name: Build Debug APK and AAB (fallback when Release secrets are missing)
         if: steps.signing.outputs.mode == 'debug'
         run: |
-          ./gradlew :app:assembleDebug :app:bundleDebug --stacktrace
+          gradle :app:assembleDebug :app:bundleDebug --stacktrace
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/FOXGEN-Reply-debug.apk
           cp app/build/outputs/bundle/debug/app-debug.aab dist/FOXGEN-Reply-debug.aab
