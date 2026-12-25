@@ -44,6 +44,12 @@
         "telegramConnected": { "type": "boolean" },
         "telegramBotActive": { "type": "boolean" },
         "telegramLastUpdateId": { "type": "integer" },
+        "businessLinkCode": { "type": "string" },
+        "businessConnectionId": { "type": "string" },
+        "businessLinked": { "type": "boolean" },
+        "businessTelegramUserId": { "type": "integer" },
+        "businessTelegramUsername": { "type": "string" },
+        "businessLinkedAtMs": { "type": "integer" },
         "totalRepliesCount": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -150,6 +156,18 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "createdAt"]
+    },
+    "SharedBotSecret": {
+      "title": "Shared Telegram Business Bot Secret",
+      "description": "Admin-only configuration and secret token for @foxgen_pro_2027_bot.",
+      "type": "object",
+      "properties": {
+        "botToken": { "type": "string" },
+        "webhookUrl": { "type": "string" },
+        "lastUpdateId": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["botToken", "updatedAt"]
     }
   },
   "firestore": {
@@ -160,6 +178,7 @@
     "/users/{userId}/conversations/{convId}/messages/{messageId}": { "schema": { "$ref": "ConversationMessage" }, "description": "Messages inside a customer conversation." },
     "/stores/{userId}": { "schema": { "$ref": "StoreProfile" }, "description": "Store profile and bot configuration." },
     "/stores/{userId}/secrets/{secretId}": { "schema": { "$ref": "TelegramSecret" }, "description": "Owner-only Telegram token." },
+    "/platformConfig/{docId}": { "schema": { "$ref": "SharedBotSecret" }, "description": "Admin-only shared Telegram Business bot token and cursor." },
     "/activationCodes/{codeId}": { "schema": { "$ref": "ActivationCode" }, "description": "Admin-generated activation codes." },
     "/admins/{adminUid}": { "schema": { "$ref": "AdminMarker" }, "description": "Explicit admin UID registry." }
   }

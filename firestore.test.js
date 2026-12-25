@@ -335,3 +335,54 @@ test("Knowledge items and conversations enforce owner isolation and schema rules
   await assertFails(bob.collection("users").doc(ALICE_UID).collection("conversations").get());
 });
 
+test("Shared Telegram Business bot token is admin-only and supports business link fields", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const adm = adminDb();
+  const ts = nowPast(1000);
+
+  // Alice creates her store and generates a business link code
+  await assertSucceeds(alice.collection("stores").doc(ALICE_UID).set(makeStorePayload(ALICE_UID)));
+  await assertSucceeds(
+    alice.collection("stores").doc(ALICE_UID).update({
+      telegramLinkType: "business",
+      businessLinkCode: "FXB-ABCD1234",
+      updatedAt: nowPast(500),
+    })
+  );
+
+  // Non-admin cannot read or write the shared bot secret
+  await assertFails(alice.collection("platformConfig").doc("sharedTelegramSecret").get());
+  await assertFails(
+    alice.collection("platformConfig").doc("sharedTelegramSecret").set({
+      botToken: "fake_token",
+      updatedAt: ts,
+    })
+  );
+
+  // Admin can save shared bot secret (never list)
+  await assertSucceeds(
+    adm.collection("platformConfig").doc("sharedTelegramSecret").set({
+      botToken: "123456:SHARED-BOT-TOKEN-TEST",
+      webhookUrl: "",
+      lastUpdateId: 0,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(adm.collection("platformConfig").doc("sharedTelegramSecret").get());
+  await assertFails(adm.collection("platformConfig").get());
+
+  // Admin can attach Telegram Business link & connection ID to Alice's store
+  await assertSucceeds(
+    adm.collection("stores").doc(ALICE_UID).update({
+      businessLinked: true,
+      businessConnectionId: "bc_live_98765",
+      businessTelegramUserId: 777001,
+      businessTelegramUsername: "alice_shop",
+      businessLinkedAtMs: Date.now() - 1000,
+      telegramConnected: true,
+      telegramBotActive: true,
+      telegramLinkType: "business",
+      updatedAt: nowPast(200),
+    })
+  );
+});

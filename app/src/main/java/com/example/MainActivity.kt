@@ -586,6 +586,10 @@ private fun FoxgenWorkspace(
                                     val codesState by adminVm.codesState.collectAsStateWithLifecycle()
                                     val isGenerating by adminVm.isGenerating.collectAsStateWithLifecycle()
                                     val latestCodes by adminVm.latestGeneratedCodes.collectAsStateWithLifecycle()
+                                    val sharedBotSecret by adminVm.sharedBotSecretState.collectAsStateWithLifecycle()
+                                    val isSharedBotBusy by adminVm.isSharedBotBusy.collectAsStateWithLifecycle()
+                                    val isSharedBotPolling by adminVm.isSharedBotPolling.collectAsStateWithLifecycle()
+                                    val sharedBotLogs by adminVm.sharedBotLogs.collectAsStateWithLifecycle()
                                     val adminBanner by adminVm.adminBanner.collectAsStateWithLifecycle()
 
                                     LaunchedEffect(adminBanner) {
@@ -613,6 +617,15 @@ private fun FoxgenWorkspace(
                                                 onDeleteUnusedCode = { adminVm.deleteUnusedCode(it) },
                                                 onGrantPlanDays = { u, plan -> adminVm.grantPlanDays(u, plan) },
                                                 onRevokeSubscription = { adminVm.revokeSubscription(it) },
+                                                sharedBotSecret = sharedBotSecret,
+                                                isSharedBotBusy = isSharedBotBusy,
+                                                isSharedBotPolling = isSharedBotPolling,
+                                                sharedBotLogs = sharedBotLogs,
+                                                onSaveSharedBotToken = { adminVm.saveSharedBotToken(it) },
+                                                onRegisterSharedWebhook = { adminVm.registerSharedBotWebhook(it) },
+                                                onRemoveSharedWebhook = { adminVm.removeSharedBotWebhook() },
+                                                onStartSharedPolling = { adminVm.startSharedBotPolling() },
+                                                onStopSharedPolling = { adminVm.stopSharedBotPolling() },
                                                 onCopyToast = { msg -> copyBanner = true to msg },
                                                 modifier = Modifier.weight(1f)
                                             )
@@ -666,6 +679,9 @@ private fun FoxgenWorkspace(
                                         onToggleBotActive = { mainVm.toggleBotActive(it) },
                                         onStartLivePolling = { mainVm.startLivePolling() },
                                         onStopLivePolling = { mainVm.stopLivePolling() },
+                                        onRequestBusinessLink = { cb -> mainVm.ensureBusinessLinkCode(cb) },
+                                        onDisconnectBusiness = { mainVm.disconnectTelegramBusiness() },
+                                        onCopyToast = { msg -> copyBanner = true to msg },
                                         onGoToSubscription = { activeSubScreen = SubScreen.SUBSCRIPTION.name }
                                     )
                                 }

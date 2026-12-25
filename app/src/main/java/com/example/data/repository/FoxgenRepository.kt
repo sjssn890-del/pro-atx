@@ -11,6 +11,7 @@ import com.example.data.model.CustomerConversation
 import com.example.data.model.KnowledgeItem
 import com.example.data.model.KnowledgeSourceType
 import com.example.data.model.ReplyMode
+import com.example.data.model.SharedBotSecret
 import com.example.data.model.StoreProfile
 import com.example.data.model.SubscriptionPlan
 import com.example.data.model.TelegramLinkType
@@ -122,12 +123,18 @@ class FoxgenRepository(private val db: FirebaseFirestore) {
         "showPrices" to true,
         "understandVoice" to false,
         "understandImages" to false,
-        "telegramLinkType" to TelegramLinkType.BOTFATHER.key,
+        "telegramLinkType" to TelegramLinkType.BUSINESS.key,
         "telegramBotUsername" to "",
         "telegramWebhookUrl" to "",
         "telegramConnected" to false,
         "telegramBotActive" to false,
         "telegramLastUpdateId" to 0L,
+        "businessLinkCode" to "",
+        "businessConnectionId" to "",
+        "businessLinked" to false,
+        "businessTelegramUserId" to 0L,
+        "businessTelegramUsername" to "",
+        "businessLinkedAtMs" to 0L,
         "totalRepliesCount" to 0L,
         "createdAt" to FieldValue.serverTimestamp(),
         "updatedAt" to FieldValue.serverTimestamp()
@@ -828,6 +835,271 @@ class FoxgenRepository(private val db: FirebaseFirestore) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- Shared Telegram Business Bot (@foxgen_pro_2027_bot) ---
+    suspend fun getOrCreateBusinessLinkCode(): Result<String> {
+        var path = "stores/unauthenticated"
+        return try {
+            val uid = requireUserId()
+            path = "stores/$uid"
+            ensureStoreDocumentExists(uid)
+            val docRef = db.collection("stores").document(uid)
+            val snap = docRef.get().await()
+            val existingCode = snap.getString("businessLinkCode").orEmpty().trim()
+            if (existingCode.length >= 6) {
+                docRef.update(
+                    mapOf(
+                        "telegramLinkType" to TelegramLinkType.BUSINESS.key,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+                return Result.success(existingCode)
+            }
+            val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+            val suffix = buildString {
+                repeat(8) { append(alphabet[secureRandom.nextInt(alphabet.length)]) }
+            }
+            val newCode = "FXB-$suffix"
+            docRef.update(
+                mapOf(
+                    "businessLinkCode" to newCode,
+                    "telegramLinkType" to TelegramLinkType.BUSINESS.key,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(newCode)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun disconnectTelegramBusiness(): Result<Unit> {
+        var path = "stores/unauthenticated"
+        return try {
+            val uid = requireUserId()
+            path = "stores/$uid"
+            val docRef = db.collection("stores").document(uid)
+            val snap = docRef.get().await()
+            if (!snap.exists()) return Result.success(Unit)
+            val hasBotFather = !snap.getString("telegramBotUsername").isNullOrBlank()
+            val updates = mutableMapOf<String, Any>(
+                "businessConnectionId" to "",
+                "businessLinked" to false,
+                "businessTelegramUserId" to 0L,
+                "businessTelegramUsername" to "",
+                "businessLinkedAtMs" to 0L,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (!hasBotFather) {
+                updates["telegramConnected"] = false
+                updates["telegramBotActive"] = false
+            }
+            docRef.update(updates).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    fun observeSharedBotSecret(adminUid: String): Flow<SharedBotSecret?> = flow {
+        require(adminUid.isNotBlank())
+        emitAll(
+            db.collection("platformConfig").document("sharedTelegramSecret").snapshots()
+                .map { it.toObject(SharedBotSecret::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .catch { error ->
+                    val fsErr = generateSequence(error) { it.cause }.filterIsInstance<FirebaseFirestoreException>().firstOrNull()
+                    if (fsErr == null && error is CancellationException) throw error
+                    if (auth.currentUser?.uid == adminUid) handleFirestoreError(fsErr ?: error, OperationType.GET, "platformConfig/sharedTelegramSecret")
+                    throw error
+                }
+        )
+    }
+
+    suspend fun saveSharedBotSecret(botToken: String, webhookUrl: String? = null): Result<Unit> {
+        val path = "platformConfig/sharedTelegramSecret"
+        return try {
+            requireUserId()
+            val docRef = db.collection("platformConfig").document("sharedTelegramSecret")
+            val snap = docRef.get().await()
+            val cleanToken = botToken.trim().take(220)
+            if (!snap.exists()) {
+                docRef.set(
+                    mapOf(
+                        "botToken" to cleanToken,
+                        "webhookUrl" to (webhookUrl?.trim().orEmpty().take(500)),
+                        "lastUpdateId" to 0L,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                val updates = mutableMapOf<String, Any>(
+                    "botToken" to cleanToken,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                if (webhookUrl != null) {
+                    updates["webhookUrl"] = webhookUrl.trim().take(500)
+                }
+                docRef.update(updates).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateSharedBotWebhookUrl(webhookUrl: String): Result<Unit> {
+        val path = "platformConfig/sharedTelegramSecret"
+        return try {
+            requireUserId()
+            db.collection("platformConfig").document("sharedTelegramSecret").update(
+                mapOf(
+                    "webhookUrl" to webhookUrl.trim().take(500),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateSharedBotLastUpdateId(lastUpdateId: Long): Result<Unit> {
+        val path = "platformConfig/sharedTelegramSecret"
+        return try {
+            requireUserId()
+            db.collection("platformConfig").document("sharedTelegramSecret").update(
+                mapOf(
+                    "lastUpdateId" to lastUpdateId.coerceAtLeast(0L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun linkStoreBusinessByCode(
+        code: String,
+        tgUserId: Long,
+        tgUsername: String
+    ): Result<StoreProfile?> {
+        val cleanCode = code.trim().uppercase(Locale.US)
+        if (cleanCode.length < 4) return Result.success(null)
+        return try {
+            requireUserId()
+            val snap = db.collection("stores").get().await()
+            val targetDoc = snap.documents.firstOrNull {
+                it.getString("businessLinkCode")?.trim()?.uppercase(Locale.US) == cleanCode
+            } ?: return Result.success(null)
+            val storeUid = targetDoc.id
+            val cleanUser = tgUsername.trim().removePrefix("@").take(100)
+            db.collection("stores").document(storeUid).update(
+                mapOf(
+                    "telegramLinkType" to TelegramLinkType.BUSINESS.key,
+                    "telegramConnected" to true,
+                    "telegramBotActive" to true,
+                    "businessLinked" to true,
+                    "businessTelegramUserId" to tgUserId,
+                    "businessTelegramUsername" to cleanUser,
+                    "businessLinkedAtMs" to System.currentTimeMillis(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            val store = targetDoc.toObject(StoreProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            Result.success(
+                store?.copy(
+                    id = storeUid,
+                    userId = store.userId.ifBlank { storeUid },
+                    businessLinked = true,
+                    businessTelegramUserId = tgUserId,
+                    businessTelegramUsername = cleanUser
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "stores")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun attachBusinessConnectionToStore(
+        tgUserId: Long,
+        connectionId: String,
+        enabled: Boolean,
+        tgUsername: String
+    ): Result<StoreProfile?> {
+        return try {
+            requireUserId()
+            val snap = db.collection("stores").get().await()
+            val targetDoc = snap.documents.firstOrNull {
+                (it.get("businessTelegramUserId") as? Number)?.toLong() == tgUserId
+            } ?: return Result.success(null)
+            val storeUid = targetDoc.id
+            val cleanUser = tgUsername.trim().removePrefix("@").take(100)
+            db.collection("stores").document(storeUid).update(
+                mapOf(
+                    "telegramLinkType" to TelegramLinkType.BUSINESS.key,
+                    "telegramConnected" to enabled,
+                    "telegramBotActive" to enabled,
+                    "businessLinked" to enabled,
+                    "businessConnectionId" to if (enabled) connectionId.take(160) else "",
+                    "businessTelegramUsername" to cleanUser.ifBlank { targetDoc.getString("businessTelegramUsername").orEmpty() },
+                    "businessLinkedAtMs" to if (enabled) System.currentTimeMillis() else 0L,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            val store = targetDoc.toObject(StoreProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            Result.success(
+                store?.copy(
+                    id = storeUid,
+                    userId = store.userId.ifBlank { storeUid },
+                    businessLinked = enabled,
+                    businessConnectionId = if (enabled) connectionId else ""
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "stores")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun incrementStoreRepliesForAdmin(storeUid: String): Result<Unit> {
+        val path = "stores/$storeUid"
+        return try {
+            requireUserId()
+            db.collection("stores").document(storeUid).update(
+                mapOf(
+                    "totalRepliesCount" to FieldValue.increment(1L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
     }

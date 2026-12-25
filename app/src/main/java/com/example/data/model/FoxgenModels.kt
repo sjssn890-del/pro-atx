@@ -7,6 +7,7 @@ import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
 const val BOOTSTRAPPED_ADMIN_EMAIL = "sjssn890@gmail.com"
+const val SHARED_TELEGRAM_BUSINESS_BOT = "foxgen_pro_2027_bot"
 
 enum class UserRole(val key: String, val labelAr: String) {
     OWNER("owner", "صاحب متجر"),
@@ -155,12 +156,18 @@ data class StoreProfile(
     val showPrices: Boolean = true,
     val understandVoice: Boolean = false,
     val understandImages: Boolean = false,
-    val telegramLinkType: String = TelegramLinkType.BOTFATHER.key,
+    val telegramLinkType: String = TelegramLinkType.BUSINESS.key,
     val telegramBotUsername: String = "",
     val telegramWebhookUrl: String = "",
     val telegramConnected: Boolean = false,
     val telegramBotActive: Boolean = false,
     val telegramLastUpdateId: Long = 0L,
+    val businessLinkCode: String = "",
+    val businessConnectionId: String = "",
+    val businessLinked: Boolean = false,
+    val businessTelegramUserId: Long = 0L,
+    val businessTelegramUsername: String = "",
+    val businessLinkedAtMs: Long = 0L,
     val totalRepliesCount: Long = 0L,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
@@ -173,6 +180,9 @@ data class StoreProfile(
 
     val parsedTelegramLinkType: TelegramLinkType
         get() = TelegramLinkType.fromKey(telegramLinkType)
+
+    val isBusinessReady: Boolean
+        get() = businessLinked && businessConnectionId.isNotBlank()
 
     val hasStoreInfo: Boolean
         get() = storeName.isNotBlank() && servicesAndPrices.isNotBlank()
@@ -292,12 +302,49 @@ data class TelegramBotInfo(
     val pendingUpdateCount: Int = 0
 )
 
+@Keep
+@IgnoreExtraProperties
+data class SharedBotSecret(
+    @DocumentId val id: String = "",
+    val botToken: String = "",
+    val webhookUrl: String = "",
+    val lastUpdateId: Long = 0L,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
 data class TelegramIncomingUpdate(
     val updateId: Long,
     val chatId: Long,
     val senderName: String,
     val senderHandle: String,
-    val text: String
+    val text: String,
+    val fromUserId: Long = 0L,
+    val businessConnectionId: String = "",
+    val isBusinessMessage: Boolean = false
+)
+
+data class TelegramBusinessConnectionEvent(
+    val updateId: Long,
+    val connectionId: String,
+    val userId: Long,
+    val userChatId: Long,
+    val username: String,
+    val enabled: Boolean,
+    val canReply: Boolean
+)
+
+data class SharedBotPollBatch(
+    val highestUpdateId: Long,
+    val messages: List<TelegramIncomingUpdate>,
+    val businessConnections: List<TelegramBusinessConnectionEvent>
+)
+
+data class SharedBotEventLog(
+    val id: String,
+    val label: String,
+    val detail: String,
+    val outcome: String,
+    val timestampMs: Long
 )
 
 data class BotStructuredDecision(

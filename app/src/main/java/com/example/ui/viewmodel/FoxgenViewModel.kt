@@ -640,6 +640,37 @@ class FoxgenViewModel(
         }
     }
 
+    fun ensureBusinessLinkCode(onReady: (String) -> Unit) {
+        val account = (userAccountState.value as? UiLoadState.Success)?.data
+        if (account?.hasActiveSubscription() != true) {
+            showError("فعّل اشتراكك أولاً لربط حساب Telegram Business.")
+            return
+        }
+        viewModelScope.launch {
+            _isTelegramBusy.value = true
+            val res = repository.getOrCreateBusinessLinkCode()
+            _isTelegramBusy.value = false
+            if (res.isSuccess) {
+                onReady(res.getOrThrow())
+            } else {
+                showError(formatArabicFirestoreError(res.exceptionOrNull()))
+            }
+        }
+    }
+
+    fun disconnectTelegramBusiness() {
+        viewModelScope.launch {
+            _isTelegramBusy.value = true
+            val res = repository.disconnectTelegramBusiness()
+            _isTelegramBusy.value = false
+            if (res.isSuccess) {
+                showSuccess("تم فصل ربط Telegram Business من لوحة التحكم.")
+            } else {
+                showError(formatArabicFirestoreError(res.exceptionOrNull()))
+            }
+        }
+    }
+
     fun toggleBotActive(desiredActive: Boolean) {
         val account = (userAccountState.value as? UiLoadState.Success)?.data
         val store = (storeState.value as? UiLoadState.Success)?.data

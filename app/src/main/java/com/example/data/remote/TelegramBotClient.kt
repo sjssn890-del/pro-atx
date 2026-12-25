@@ -1,7 +1,9 @@
 package com.example.data.remote
 
 import android.util.Log
+import com.example.data.model.SharedBotPollBatch
 import com.example.data.model.TelegramBotInfo
+import com.example.data.model.TelegramBusinessConnectionEvent
 import com.example.data.model.TelegramIncomingUpdate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -111,7 +113,10 @@ class TelegramBotClient {
             }
             val payload = JSONObject().apply {
                 put("url", cleanUrl)
-                put("allowed_updates", JSONArray(listOf("message")))
+                put(
+                    "allowed_updates",
+                    JSONArray(listOf("message", "business_connection", "business_message"))
+                )
             }.toString()
 
             val request = Request.Builder()
@@ -233,15 +238,166 @@ class TelegramBotClient {
         }
     }
 
+    suspend fun getSharedBotUpdates(
+        token: String,
+        offset: Long
+    ): Result<SharedBotPollBatch> = withContext(Dispatchers.IO) {
+        try {
+            val url =
+                "${baseUrl(token)}/getUpdates?offset=$offset&timeout=10&allowed_updates=%5B%22message%22%2C%22business_connection%22%2C%22business_message%22%5D"
+            val request = Request.Builder()
+                .url(url)
+                .get()
+                .build()
+            val raw = client.newCall(request).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    return@withContext Result.failure(
+                        IllegalStateException(extractTelegramError(body, "تعذّر جلب تحديثات البوت المشترك."))
+                    )
+                }
+                body
+            }
+            val root = JSONObject(raw)
+            if (!root.optBoolean("ok", false)) {
+                return@withContext Result.failure(
+                    IllegalStateException(root.optString("description", "فشل قراءة تحديثات البوت المشترك."))
+                )
+            }
+            val arr = root.optJSONArray("result") ?: JSONArray()
+            val messages = mutableListOf<TelegramIncomingUpdate>()
+            val connections = mutableListOf<TelegramBusinessConnectionEvent>()
+            var highestUpdateId = if (offset > 0L) offset - 1L else 0L
+
+            for (i in 0 until arr.length()) {
+                val item = arr.getJSONObject(i)
+                val updateId = item.optLong("update_id", 0L)
+                if (updateId > highestUpdateId) highestUpdateId = updateId
+
+                // 1) Business connection status event
+                val bc = item.optJSONObject("business_connection")
+                if (bc != null) {
+                    val connId = bc.optString("id", "")
+                    val userObj = bc.optJSONObject("user")
+                    val userId = userObj?.optLong("id", 0L) ?: 0L
+                    val userChatId = bc.optLong("user_chat_id", userId)
+                    val username = userObj?.optString("username", "").orEmpty()
+                    val isEnabled = bc.optBoolean("is_enabled", false)
+                    val canReply = bc.optBoolean("can_reply", isEnabled)
+                    if (connId.isNotBlank() && userId != 0L) {
+                        connections.add(
+                            TelegramBusinessConnectionEvent(
+                                updateId = updateId,
+                                connectionId = connId,
+                                userId = userId,
+                                userChatId = userChatId,
+                                username = username,
+                                enabled = isEnabled,
+                                canReply = canReply
+                            )
+                        )
+                    }
+                    continue
+                }
+
+                // 2) Incoming business_message (customer messaging a linked store owner)
+                val bizMsg = item.optJSONObject("business_message")
+                if (bizMsg != null) {
+                    val text = bizMsg.optString("text", "")
+                    if (text.isBlank()) continue
+                    if (bizMsg.has("sender_business_bot")) continue
+                    val connId = bizMsg.optString("business_connection_id", "")
+                    val chat = bizMsg.optJSONObject("chat") ?: continue
+                    val chatId = chat.optLong("id", 0L)
+                    val from = bizMsg.optJSONObject("from")
+                    val fromId = from?.optLong("id", 0L) ?: 0L
+                    // Skip messages sent by the business owner themselves inside the private chat
+                    if (fromId != 0L && fromId != chatId) continue
+                    val firstName = from?.optString("first_name", "").orEmpty()
+                    val username = from?.optString("username", "").orEmpty()
+                    val senderName = when {
+                        firstName.isNotBlank() -> firstName
+                        username.isNotBlank() -> "@$username"
+                        else -> "زبون تلجرام"
+                    }
+                    val senderHandle = if (username.isNotBlank()) "@$username" else "$chatId"
+                    if (updateId > 0L && chatId != 0L && connId.isNotBlank()) {
+                        messages.add(
+                            TelegramIncomingUpdate(
+                                updateId = updateId,
+                                chatId = chatId,
+                                senderName = senderName,
+                                senderHandle = senderHandle,
+                                text = text,
+                                fromUserId = fromId,
+                                businessConnectionId = connId,
+                                isBusinessMessage = true
+                            )
+                        )
+                    }
+                    continue
+                }
+
+                // 3) Regular DM to @foxgen_pro_2027_bot (used for /start CODE linking)
+                val message = item.optJSONObject("message") ?: continue
+                val text = message.optString("text", "")
+                if (text.isBlank()) continue
+                val chat = message.optJSONObject("chat") ?: continue
+                val chatId = chat.optLong("id", 0L)
+                val from = message.optJSONObject("from")
+                val fromId = from?.optLong("id", 0L) ?: chatId
+                val firstName = from?.optString("first_name", "").orEmpty()
+                val username = from?.optString("username", "").orEmpty()
+                val senderName = when {
+                    firstName.isNotBlank() -> firstName
+                    username.isNotBlank() -> "@$username"
+                    else -> "مستخدم تلجرام"
+                }
+                val senderHandle = if (username.isNotBlank()) "@$username" else "$chatId"
+                if (updateId > 0L && chatId != 0L) {
+                    messages.add(
+                        TelegramIncomingUpdate(
+                            updateId = updateId,
+                            chatId = chatId,
+                            senderName = senderName,
+                            senderHandle = senderHandle,
+                            text = text,
+                            fromUserId = fromId,
+                            businessConnectionId = "",
+                            isBusinessMessage = false
+                        )
+                    )
+                }
+            }
+
+            Result.success(
+                SharedBotPollBatch(
+                    highestUpdateId = highestUpdateId,
+                    messages = messages,
+                    businessConnections = connections
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "getSharedBotUpdates failed", e)
+            Result.failure(e)
+        }
+    }
+
     suspend fun sendMessage(
         token: String,
         chatId: Long,
-        text: String
+        text: String,
+        businessConnectionId: String? = null
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val payload = JSONObject().apply {
                 put("chat_id", chatId)
                 put("text", text)
+                if (!businessConnectionId.isNullOrBlank()) {
+                    put("business_connection_id", businessConnectionId)
+                }
             }.toString()
             val request = Request.Builder()
                 .url("${baseUrl(token)}/sendMessage")

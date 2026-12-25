@@ -21,22 +21,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.PauseCircle
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Webhook
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,10 +60,15 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.ActivationCode
+import com.example.data.model.SHARED_TELEGRAM_BUSINESS_BOT
+import com.example.data.model.SharedBotEventLog
+import com.example.data.model.SharedBotSecret
 import com.example.data.model.StoreProfile
 import com.example.data.model.SubscriptionPlan
 import com.example.data.model.UserAccount
@@ -91,6 +105,15 @@ fun AdminScreen(
     onDeleteUnusedCode: (String) -> Unit,
     onGrantPlanDays: (UserAccount, SubscriptionPlan) -> Unit,
     onRevokeSubscription: (UserAccount) -> Unit,
+    sharedBotSecret: SharedBotSecret?,
+    isSharedBotBusy: Boolean,
+    isSharedBotPolling: Boolean,
+    sharedBotLogs: List<SharedBotEventLog>,
+    onSaveSharedBotToken: (String) -> Unit,
+    onRegisterSharedWebhook: (String) -> Unit,
+    onRemoveSharedWebhook: () -> Unit,
+    onStartSharedPolling: () -> Unit,
+    onStopSharedPolling: () -> Unit,
     onCopyToast: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -99,10 +122,27 @@ fun AdminScreen(
     var selectedPlanId by rememberSaveable { mutableStateOf(SubscriptionPlan.MONTHLY_20.id) }
     var selectedCount by rememberSaveable { mutableIntStateOf(1) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = subscribers, 1 = unused, 2 = used
+    var sharedTokenInput by rememberSaveable { mutableStateOf("") }
+    var sharedWebhookInput by rememberSaveable { mutableStateOf("") }
+    var showToken by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(sharedBotSecret?.botToken) {
+        if (sharedTokenInput.isBlank() && !sharedBotSecret?.botToken.isNullOrBlank()) {
+            sharedTokenInput = sharedBotSecret.botToken
+        }
+    }
+    LaunchedEffect(sharedBotSecret?.webhookUrl) {
+        if (sharedWebhookInput.isBlank() && !sharedBotSecret?.webhookUrl.isNullOrBlank()) {
+            sharedWebhookInput = sharedBotSecret.webhookUrl
+        }
+    }
 
     val unusedCodes = codes.filter { !it.used }
     val usedCodes = codes.filter { it.used }
     val activeSubscribersCount = users.count { it.hasActiveSubscription() }
+    val linkedBusinessStoresCount = stores.count { it.businessLinked }
+    val hasSharedToken = !sharedBotSecret?.botToken.isNullOrBlank()
+    val hasSharedWebhook = !sharedBotSecret?.webhookUrl.isNullOrBlank()
     val storesByUid = stores.associateBy { it.userId.ifBlank { it.id } }
 
     LazyColumn(
@@ -134,6 +174,216 @@ fun AdminScreen(
                     AdminKpiCard("نشط الآن", activeSubscribersCount.toString(), FoxEmerald, Modifier.weight(1f))
                     AdminKpiCard("أكواد متاحة", unusedCodes.size.toString(), FoxGold, Modifier.weight(1f))
                     AdminKpiCard("مستخدمة", usedCodes.size.toString(), FoxViolet, Modifier.weight(1f))
+                }
+            }
+        }
+
+        // Shared @foxgen_pro_2027_bot Management Card
+        item(key = "admin_shared_telegram_bot") {
+            GlassCard(
+                modifier = Modifier.widthIn(max = 680.dp),
+                accentGlow = isSharedBotPolling || hasSharedWebhook,
+                contentPadding = PaddingValues(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Business,
+                            contentDescription = null,
+                            tint = Color(0xFF29B6F6),
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column {
+                            Text(
+                                text = "البوت المشترك Telegram Business",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(
+                                    text = "@$SHARED_TELEGRAM_BUSINESS_BOT • $linkedBusinessStoresCount متجر مربوط",
+                                    fontFamily = SpaceGroteskFontFamily,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FoxGold
+                                )
+                            }
+                        }
+                    }
+                    StatusPill(
+                        label = when {
+                            isSharedBotPolling -> "يستمع"
+                            hasSharedWebhook -> "Webhook"
+                            hasSharedToken -> "جاهز"
+                            else -> "بلا توكن"
+                        },
+                        active = isSharedBotPolling || hasSharedWebhook
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = "ألصق توكن @$SHARED_TELEGRAM_BUSINESS_BOT هنا فقط (محفوظ بصلاحية الأدمن فقط ولا يدخل في كود التطبيق). يستقبل روابط ?start=CODE وbusiness_message ويرد من معلومات كل متجر على حدة.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    OutlinedTextField(
+                        value = sharedTokenInput,
+                        onValueChange = { sharedTokenInput = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_shared_bot_token_input"),
+                        label = { Text("Shared Bot Token") },
+                        placeholder = { Text("123456789:AAH...") },
+                        singleLine = true,
+                        visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { showToken = !showToken }) {
+                                Icon(
+                                    imageVector = if (showToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = if (showToken) "إخفاء التوكن" else "إظهار التوكن"
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                GoldGradientButton(
+                    text = if (hasSharedToken) "تحديث وحفظ توكن البوت المشترك" else "تحقق وحفظ توكن البوت المشترك",
+                    icon = Icons.Rounded.Key,
+                    enabled = sharedTokenInput.isNotBlank(),
+                    isLoading = isSharedBotBusy,
+                    testTag = "admin_save_shared_bot_token_button",
+                    onClick = { onSaveSharedBotToken(sharedTokenInput) }
+                )
+
+                if (hasSharedToken) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    if (!hasSharedWebhook) {
+                        if (isSharedBotPolling) {
+                            OutlinedButton(
+                                onClick = onStopSharedPolling,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, FoxRose),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = FoxRose)
+                            ) {
+                                Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("إيقاف استماع البوت المشترك")
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = onStartSharedPolling,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("admin_start_shared_polling_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, FoxEmerald),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = FoxEmerald)
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("تشغيل الاستماع المباشر (business_message)")
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        OutlinedTextField(
+                            value = sharedWebhookInput,
+                            onValueChange = { sharedWebhookInput = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("24/7 Webhook URL (اختياري)") },
+                            placeholder = { Text("https://your-server.com/telegram/webhook") },
+                            leadingIcon = { Icon(Icons.Rounded.Webhook, contentDescription = null) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { onRegisterSharedWebhook(sharedWebhookInput) },
+                            enabled = !isSharedBotBusy && sharedWebhookInput.startsWith("https://"),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("تفعيل Webhook")
+                        }
+                        if (hasSharedWebhook) {
+                            OutlinedButton(
+                                onClick = onRemoveSharedWebhook,
+                                enabled = !isSharedBotBusy,
+                                modifier = Modifier.height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, FoxRose.copy(alpha = 0.6f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = FoxRose)
+                            ) {
+                                Icon(Icons.Rounded.LinkOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("إلغاء")
+                            }
+                        }
+                    }
+                }
+
+                if (sharedBotLogs.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "آخر أحداث البوت المشترك:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = FoxLavender
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    sharedBotLogs.take(6).forEach { log ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(log.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+                                    Text(log.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                }
+                                Text(log.outcome, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = FoxGoldBright)
+                            }
+                        }
+                    }
                 }
             }
         }

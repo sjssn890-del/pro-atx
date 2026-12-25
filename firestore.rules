@@ -67,8 +67,21 @@ service cloud.firestore {
              data.telegramConnected is bool &&
              data.telegramBotActive is bool &&
              data.telegramLastUpdateId is int && data.telegramLastUpdateId >= 0 &&
+             (!('businessLinkCode' in data) || (data.businessLinkCode is string && data.businessLinkCode.size() <= 40)) &&
+             (!('businessConnectionId' in data) || (data.businessConnectionId is string && data.businessConnectionId.size() <= 160)) &&
+             (!('businessLinked' in data) || data.businessLinked is bool) &&
+             (!('businessTelegramUserId' in data) || data.businessTelegramUserId is int) &&
+             (!('businessTelegramUsername' in data) || (data.businessTelegramUsername is string && data.businessTelegramUsername.size() <= 100)) &&
+             (!('businessLinkedAtMs' in data) || (data.businessLinkedAtMs is int && data.businessLinkedAtMs >= 0)) &&
              data.totalRepliesCount is int && data.totalRepliesCount >= 0 &&
              isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSharedTelegramSecret(data) {
+      return data.botToken is string && data.botToken.size() <= 220 &&
+             (!('webhookUrl' in data) || (data.webhookUrl is string && data.webhookUrl.size() <= 500)) &&
+             (!('lastUpdateId' in data) || (data.lastUpdateId is int && data.lastUpdateId >= 0)) &&
              isValidTimestamp(data.updatedAt);
     }
 
@@ -306,6 +319,8 @@ service cloud.firestore {
                          'replyMode', 'showPrices', 'understandVoice', 'understandImages',
                          'telegramLinkType', 'telegramBotUsername', 'telegramWebhookUrl',
                          'telegramConnected', 'telegramBotActive', 'telegramLastUpdateId',
+                         'businessLinkCode', 'businessConnectionId', 'businessLinked',
+                         'businessTelegramUserId', 'businessTelegramUsername', 'businessLinkedAtMs',
                          'totalRepliesCount', 'createdAt', 'updatedAt'
                        ]);
 
@@ -322,11 +337,16 @@ service cloud.firestore {
                             'replyMode', 'showPrices', 'understandVoice', 'understandImages',
                             'telegramLinkType', 'telegramBotUsername', 'telegramWebhookUrl',
                             'telegramConnected', 'telegramBotActive', 'telegramLastUpdateId',
+                            'businessLinkCode', 'businessConnectionId', 'businessLinked',
+                            'businessTelegramUserId', 'businessTelegramUsername', 'businessLinkedAtMs',
                             'totalRepliesCount', 'updatedAt'
                           ])) ||
                          (isAdmin() &&
                           incoming().diff(existing()).affectedKeys().hasOnly([
-                            'telegramBotActive', 'updatedAt'
+                            'telegramLinkType', 'telegramConnected', 'telegramBotActive',
+                            'businessConnectionId', 'businessLinked', 'businessTelegramUserId',
+                            'businessTelegramUsername', 'businessLinkedAtMs', 'totalRepliesCount',
+                            'updatedAt'
                           ]))
                        );
 
@@ -389,6 +409,23 @@ service cloud.firestore {
                        );
 
       allow delete: if isAdmin() && isValidId(codeId);
+    }
+
+    match /platformConfig/{docId} {
+      allow get: if isAdmin() && isValidId(docId) && docId == 'sharedTelegramSecret';
+      allow list: if false;
+      allow create: if isAdmin() &&
+                       isValidId(docId) &&
+                       docId == 'sharedTelegramSecret' &&
+                       isValidSharedTelegramSecret(incoming()) &&
+                       incoming().keys().hasAll(['botToken', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['botToken', 'webhookUrl', 'lastUpdateId', 'updatedAt']);
+      allow update: if isAdmin() &&
+                       isValidId(docId) &&
+                       docId == 'sharedTelegramSecret' &&
+                       isValidSharedTelegramSecret(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['botToken', 'webhookUrl', 'lastUpdateId', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(docId) && docId == 'sharedTelegramSecret';
     }
   }
 }
